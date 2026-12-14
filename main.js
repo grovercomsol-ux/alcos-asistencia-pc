@@ -1,14 +1,15 @@
 'use strict';
 
 // ── Alcos Asistencia PC ──────────────────────────────────────────────────
-// A diferencia de DASHBOARD_PC (que abría su propia ventana Electron),
-// este programa NO tiene ventana propia: levanta un servidor local y abre
-// la interfaz en el navegador por defecto del sistema. Mientras quede
-// alguna pestaña abierta sigue corriendo en segundo plano (ícono de
-// bandeja), pero si se cierran todas, el programa se cierra solo (ver
-// server/app.js: onSinPestanas) y hay que volver a abrirlo con el ícono.
+// Programa con SU PROPIA VENTANA (ya no usa el navegador). Por dentro levanta
+// un servidor local (server/app.js) que sirve la interfaz y guarda en disco.
+//  - Cerrar la ventana (X) NO cierra el programa: queda trabajando en segundo
+//    plano (icono junto al reloj) para seguir enviando la cola y recibiendo lo
+//    nuevo. Clic en el icono = vuelve la ventana.
+//  - Salir de verdad: icono de la bandeja → "Salir", o "Cerrar programa" en el menú ⚙.
+//  - Abrir el programa otra vez (doble clic) solo trae la ventana al frente.
 
-const { app, Tray, Menu, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, shell, nativeImage } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 
@@ -16,83 +17,128 @@ const { startServer } = require('./server/app');
 
 const PORT = 4200;
 const APP_URL = `http://localhost:${PORT}`;
+const ICONO = path.join(__dirname, 'build', 'icon.png');
 
 let tray = null;
 let server = null;
-
-// ── Evitar instancias duplicadas ─────────────────────────────────────────
-// Si el encargado hace doble clic dos veces, no queremos dos servidores
-// peleando por el mismo puerto: la segunda instancia simplemente reabre
-// el navegador en la que ya está corriendo.
+let win = null;
+let saliendo = false;          // true = cierre de verdad (Salir / actualizar)
+let avisoSegundoPlano = false; // el globo "sigue trabajando" se muestra una sola vez
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    shell.openExternal(APP_URL);
-  });
+  app.on('second-instance', () => mostrarVentana());
 
   app.whenReady().then(() => {
-    // Esta app vive en la bandeja, sin ventanas ni dock: Electron no tiene
-    // "window-all-closed" para esto (nunca abre una BrowserWindow propia),
-    // asi que de por si no se cerraria sola nunca. El cierre real pasa por
-    // el latido de server/app.js: cuando deja de recibir avisos de que hay
-    // alguna pestaña del navegador abierta, dispara onSinPestanas y cerramos.
-    app.on('window-all-closed', () => {});
-
     // Lo que la pagina guarda en disco (cola de envio, borradores, datos para abrir
     // al instante) va a la carpeta de datos del programa de este usuario de Windows.
     server = startServer(PORT, { dirDatos: path.join(app.getPath('userData'), 'datos') });
-    server.onSinPestanas(() => app.quit());
-    server.onCerrarPrograma(() => app.quit());
+    // Con ventana propia el programa no se cierra por "falta de pestañas":
+    // se cierra solo con Salir o con "Cerrar programa".
+    server.onSinPestanas(() => {});
+    server.onCerrarPrograma(() => salir());
 
+    Menu.setApplicationMenu(null);
     createTray();
-
-    // Abre el navegador automáticamente la primera vez que se ejecuta.
-    shell.openExternal(APP_URL);
-
+    crearVentana();
     setupAutoUpdater();
   });
+
+  // Ventana cerrada (X) = segundo plano; el programa sigue vivo en la bandeja.
+  app.on('window-all-closed', () => {});
+  app.on('before-quit', () => { saliendo = true; });
+}
+
+// ── Ventana propia ────────────────────────────────────────────────────────
+
+function crearVentana() {
+  const icon = nativeImage.createFromPath(ICONO);
+  win = new BrowserWindow({
+    width: 1440,
+    height: 880,
+    minWidth: 1000,
+    minHeight: 600,
+    show: false,
+    title: 'Alcos Asistencia PC',
+    icon: icon.isEmpty() ? undefined : icon,
+    autoHideMenuBar: true,
+    backgroundColor: '#F5F5F5',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      // Escondida en segundo plano sigue enviando la cola y leyendo lo nuevo a tiempo.
+      backgroundThrottling: false
+    }
+  });
+  win.once('ready-to-show', () => { win.maximize(); win.show(); });
+
+  // Enlaces externos (GitHub, etc.) se abren en el navegador, no dentro del programa.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (!url.startsWith(APP_URL)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  // X = esconder (sigue trabajando), salvo que se este saliendo de verdad.
+  win.on('close', e => {
+    if (saliendo) return;
+    e.preventDefault();
+    win.hide();
+    if (!avisoSegundoPlano && tray && process.platform === 'win32') {
+      avisoSegundoPlano = true;
+      try {
+        tray.displayBalloon({
+          title: 'Alcos Asistencia sigue trabajando',
+          content: 'Se cerró la ventana, pero el programa sigue enviando y recibiendo datos. Clic en este ícono para volver a abrirla.'
+        });
+      } catch (err) { /* sin globo: no pasa nada */ }
+    }
+  });
+  win.on('closed', () => { win = null; });
+
+  cargarPagina();
+  // Si el servidor local todavia no estaba listo, se reintenta.
+  win.webContents.on('did-fail-load', () => setTimeout(cargarPagina, 700));
+}
+
+function cargarPagina() {
+  if (win && !win.isDestroyed()) win.loadURL(APP_URL).catch(() => {});
+}
+
+function mostrarVentana() {
+  if (!win || win.isDestroyed()) { crearVentana(); return; }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function salir() {
+  saliendo = true;
+  app.quit();
 }
 
 // ── Bandeja del sistema ───────────────────────────────────────────────────
 
 function createTray() {
-  const iconPath = path.join(__dirname, 'build', 'icon.png');
-  const icon = nativeImage.createFromPath(iconPath);
+  const icon = nativeImage.createFromPath(ICONO);
   tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
   tray.setToolTip('Alcos Asistencia PC');
 
   const contextMenu = Menu.buildFromTemplate([
-    {
-      label: 'Abrir',
-      click: () => shell.openExternal(APP_URL)
-    },
-    {
-      label: 'Buscar actualizaciones',
-      click: () => {
-        autoUpdater.checkForUpdates().catch(() => {});
-      }
-    },
+    { label: 'Abrir', click: () => mostrarVentana() },
+    { label: 'Buscar actualizaciones', click: () => { autoUpdater.checkForUpdates().catch(() => {}); } },
     { type: 'separator' },
-    {
-      label: 'Salir',
-      click: () => {
-        app.quit();
-      }
-    }
+    { label: 'Salir', click: () => salir() }
   ]);
 
   tray.setContextMenu(contextMenu);
-  tray.on('click', () => shell.openExternal(APP_URL));
+  tray.on('click', () => mostrarVentana());
 }
 
-// ── Auto-update (GitHub releases, igual patrón que DASHBOARD_PC) ─────────
-// Como ya no hay ventana Electron para mostrar modales de "nueva versión
-// disponible", el estado de la actualización se expone vía el servidor
-// local (ver server/app.js) para que la página web en el navegador lo
-// muestre con un toast o notificación propia.
+// ── Auto-update (GitHub releases) ─────────────────────────────────────────
+// El estado de la actualización se expone vía el servidor local (server/app.js)
+// para que la página lo muestre con su banner.
 
 function setupAutoUpdater() {
   autoUpdater.autoDownload = false;
@@ -106,23 +152,13 @@ function setupAutoUpdater() {
   autoUpdater.on('update-downloaded', () => server.setUpdateStatus('downloaded'));
   autoUpdater.on('error', err => server.setUpdateStatus('error:' + (err.message || 'desconocido')));
 
-  // El servidor expone rutas que la web llama para disparar estas acciones.
-  // Si checkForUpdates/downloadUpdate rechazan la promesa ANTES de llegar
-  // a disparar sus propios eventos (pasa, por ejemplo, corriendo sin
-  // empaquetar como ahora, o sin conexión a GitHub), hay que reportar el
-  // error igual - si no, el banner de la web queda trabado para siempre
-  // en "Buscando actualizaciones...".
+  // Si checkForUpdates/downloadUpdate fallan antes de disparar sus eventos
+  // (sin empaquetar, sin conexión a GitHub), se informa igual el error.
   const reportarError = err => server.setUpdateStatus('error:' + (err && err.message ? err.message : 'desconocido'));
   server.onCheckForUpdates(() => autoUpdater.checkForUpdates().catch(reportarError));
   server.onDownloadUpdate(() => autoUpdater.downloadUpdate().catch(reportarError));
-  // isSilent=true: no muestra el asistente NSIS (nada que el encargado
-  // tenga que clickear). isForceRunAfter=true: vuelve a abrir el programa
-  // solo despues de instalar (lo cual dispara el shell.openExternal() de
-  // whenReady() de nuevo, abriendo una pestana nueva ya actualizada).
-  server.onInstallUpdate(() => autoUpdater.quitAndInstall(true, true));
+  // Instala sin asistente y vuelve a abrir el programa ya actualizado.
+  server.onInstallUpdate(() => { saliendo = true; autoUpdater.quitAndInstall(true, true); });
 
-  // Chequeo automático al iniciar, igual que antes.
-  setTimeout(() => {
-    autoUpdater.checkForUpdates().catch(() => {});
-  }, 3000);
+  setTimeout(() => { autoUpdater.checkForUpdates().catch(() => {}); }, 3000);
 }

@@ -1,6 +1,6 @@
 {
   "name": "alcos-asistencia-pc",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Software de registro de movimientos de personal - ALCOS",
   "main": "main.js",
   "scripts": {
