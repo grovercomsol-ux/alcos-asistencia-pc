@@ -41,7 +41,9 @@ if (!gotLock) {
     // alguna pestaña del navegador abierta, dispara onSinPestanas y cerramos.
     app.on('window-all-closed', () => {});
 
-    server = startServer(PORT);
+    // Lo que la pagina guarda en disco (cola de envio, borradores, datos para abrir
+    // al instante) va a la carpeta de datos del programa de este usuario de Windows.
+    server = startServer(PORT, { dirDatos: path.join(app.getPath('userData'), 'datos') });
     server.onSinPestanas(() => app.quit());
     server.onCerrarPrograma(() => app.quit());
 

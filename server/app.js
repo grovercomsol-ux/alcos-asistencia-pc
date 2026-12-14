@@ -1,93 +1,108 @@
 'use strict';
 
-// Servidor local que sirve la interfaz web (public/) y expone rutas
-// para que esa web hable con el proceso Electron (auto-update) y, más
-// adelante, con el backend de Google Apps Script (registro de personal).
+// Servidor local que sirve la interfaz web (public/) y le da:
+//  - /api/gas/:action  relay hacia Google Apps Script (la base);
+//  - /api/local        guardado en DISCO de lo que la pagina necesita conservar
+//                      (cola de envio, borradores, datos para abrir al instante):
+//                      escritura segura (archivo temporal + fsync + renombrar), asi
+//                      un corte de luz nunca deja un archivo a medias;
+//  - latido de pestañas, version instalada, cierre y auto-update.
 
 const express = require('express');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { callGAS } = require('./gas');
-const cola = require('./queue');
 const pkg = require('../package.json');
 
-// Acciones de ESCRITURA que, si falla la conexion, se encolan en vez de
-// fallar: son las unicas que la pantalla de Registro necesita para poder
-// seguir trabajando sin internet (ver decision en la conversacion con el
-// encargado). get_catalogos/get_personal_estado/get_registros, en cambio,
-// siguen fallando normal si no hay conexion (se usa el ultimo dato que ya
-// tenia cargado el navegador).
-const ACCIONES_ENCOLABLES = new Set(['registrar_movimiento', 'registrar_lote']);
-const TIMEOUT_ESCRITURA_MS = 10000; // mas corto que el default: para no tener
-// al encargado esperando 25-30s antes de saber que se va a encolar.
+// Todo va por detras (la pagina nunca espera esta respuesta para seguir): se le da
+// tiempo de sobra a Google, que bajo carga puede tardar (lock de hasta 25 s).
+const TIMEOUT_GAS_MS = 60000;
 
-function startServer(port) {
+// Solo estas claves se pueden guardar (nombres de archivo seguros).
+const CLAVE_VALIDA = /^alcos_[a-z0-9_]{1,60}$/;
+
+function prepararDirDatos(dir) {
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { /* se reintenta al escribir */ }
+  return dir;
+}
+
+// Escritura atomica: si se corta la luz a la mitad queda el archivo anterior entero.
+function escribirSeguro(archivo, texto) {
+  const tmp = archivo + '.tmp';
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeSync(fd, texto, null, 'utf8');
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmp, archivo);
+}
+
+function startServer(port, opciones) {
+  const dirDatos = prepararDirDatos((opciones && opciones.dirDatos) || path.join(os.homedir(), '.alcos_asistencia', 'datos'));
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '50mb' }));
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
   // ── Relay hacia Google Apps Script ───────────────────────────────────
-  // La web pega aca con {action, ...payload} y este endpoint reenvia tal
-  // cual al backend de Apps Script (mismo patron que doPost alla). Para
-  // registrar_movimiento/registrar_lote, si la llamada falla (sin
-  // internet, o Google no responde), en vez de devolver error se guarda
-  // el movimiento en una cola local y se le dice al cliente "quedo
-  // pendiente", para que la pantalla de Registro pueda seguir usandose.
   app.post('/api/gas/:action', async (req, res) => {
-    const action = req.params.action;
-    const encolable = ACCIONES_ENCOLABLES.has(action);
     try {
-      const result = await callGAS(action, req.body || {}, encolable ? TIMEOUT_ESCRITURA_MS : 25000);
+      const result = await callGAS(req.params.action, req.body || {}, TIMEOUT_GAS_MS);
       res.json(result);
     } catch (err) {
-      if (encolable) {
-        const id_local = cola.agregarACola(action, req.body || {});
-        return res.json({ ok: true, offline: true, id_local, pendientes: cola.contarCola() });
-      }
       res.status(500).json({ ok: false, error: err.message || String(err) });
     }
   });
 
-  // ── Cola de pendientes (sin conexion) ────────────────────────────────
-  app.get('/api/cola/estado', (req, res) => {
-    res.json({ pendientes: cola.contarCola() });
+  // ── Guardado en disco ────────────────────────────────────────────────
+  // GET /api/local -> { clave: { t, v } } de todo lo guardado (al abrir la pagina).
+  app.get('/api/local', (req, res) => {
+    const todo = {};
+    try {
+      fs.readdirSync(dirDatos).forEach(nombre => {
+        const m = /^(alcos_[a-z0-9_]+)\.json$/.exec(nombre);
+        if (!m) return;
+        try {
+          const d = JSON.parse(fs.readFileSync(path.join(dirDatos, nombre), 'utf8'));
+          if (d && typeof d.v === 'string') todo[m[1]] = { t: Number(d.t) || 0, v: d.v };
+        } catch (e) { /* archivo danado: se ignora (el navegador tiene su copia) */ }
+      });
+    } catch (e) { /* carpeta vacia o inexistente */ }
+    res.set('Cache-Control', 'no-store');
+    res.json(todo);
   });
 
-  // Reintenta mandar lo que haya quedado pendiente, en orden, uno por uno.
-  // Si el primero falla (sigue sin internet), corta ahi y reintenta todo
-  // de nuevo en el proximo tick, para no perder el orden de los registros.
-  let sincronizando = false;
-  async function intentarSincronizar() {
-    if (sincronizando) return;
-    sincronizando = true;
+  // PUT /api/local/:clave  { t, v } -> se graba solo si es mas nuevo que lo que hay.
+  app.put('/api/local/:clave', (req, res) => {
+    const clave = req.params.clave;
+    const b = req.body || {};
+    if (!CLAVE_VALIDA.test(clave) || typeof b.v !== 'string') return res.status(400).json({ ok: false, error: 'Dato invalido' });
+    const archivo = path.join(dirDatos, clave + '.json');
     try {
-      const pendientes = cola.obtenerCola();
-      for (const item of pendientes) {
-        try {
-          await callGAS(item.action, item.payload, TIMEOUT_ESCRITURA_MS);
-          cola.quitarDeCola(item.id_local);
-        } catch {
-          break; // sigue sin conexion (o fallo este): no sigo con el resto
-        }
+      let tActual = 0;
+      try { tActual = Number(JSON.parse(fs.readFileSync(archivo, 'utf8')).t) || 0; } catch (e) { tActual = 0; }
+      const t = Number(b.t) || Date.now();
+      if (t >= tActual) {
+        prepararDirDatos(dirDatos);
+        escribirSeguro(archivo, JSON.stringify({ t, v: b.v }));
       }
-    } finally {
-      sincronizando = false;
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err.message || String(err) });
     }
-  }
-  setInterval(intentarSincronizar, 20000);
-  setTimeout(intentarSincronizar, 5000);
+  });
 
   // ── Latido de pestañas abiertas (para saber cuando cerrar el programa) ─
-  // Electron no tiene ventana propia aca (abre el navegador externo), asi
-  // que no hay forma nativa de detectar "se cerraron todas las pestañas".
-  // En su lugar, cada pestaña abierta llama a este endpoint cada 10s
-  // mientras exista (este-intervalo-en-public/app.js); si el servidor deja
-  // de recibir avisos por mas de UMBRAL_SIN_PESTANAS_MS, asume que no
-  // queda ninguna pestaña y avisa a main.js para que cierre el programa.
-  // Arranca "recien visto" en el momento en que levanta el servidor, para
-  // no disparar antes de que la primera pestaña (la que se abre sola al
-  // iniciar) alcance a mandar su primer latido.
-  const UMBRAL_SIN_PESTANAS_MS = 25000;
+  // El programa abre el navegador externo, asi que no hay forma nativa de saber
+  // si quedan pestañas. Cada pestaña avisa cada 10 s y, al cerrarse, manda
+  // "cerrando". El navegador frena los relojes de las pestañas en segundo plano
+  // (hasta 1 aviso por minuto), por eso sin el aviso de cierre se espera 3 min.
+  const UMBRAL_TRAS_CERRAR_MS = 25000;
+  const UMBRAL_SIN_LATIDOS_MS = 3 * 60000;
   let ultimoLatido = Date.now();
+  let ultimoCierre = 0;
   let onSinPestanasCb = () => {};
   let avisoYaEnviado = false;
 
@@ -96,6 +111,21 @@ function startServer(port) {
     avisoYaEnviado = false;
     res.json({ ok: true });
   });
+
+  app.post('/api/cerrando', (req, res) => {
+    ultimoCierre = Date.now();
+    res.json({ ok: true });
+  });
+
+  setInterval(() => {
+    if (avisoYaEnviado) return;
+    const ahora = Date.now();
+    const cerro = ultimoCierre > ultimoLatido && ahora - ultimoCierre > UMBRAL_TRAS_CERRAR_MS;
+    if (cerro || ahora - ultimoLatido > UMBRAL_SIN_LATIDOS_MS) {
+      avisoYaEnviado = true;
+      onSinPestanasCb();
+    }
+  }, 5000);
 
   // ── Version instalada ────────────────────────────────────────────────
   app.get('/api/version', (req, res) => {
@@ -109,13 +139,6 @@ function startServer(port) {
     res.json({ ok: true });
     onCerrarProgramaCb();
   });
-
-  setInterval(() => {
-    if (!avisoYaEnviado && Date.now() - ultimoLatido > UMBRAL_SIN_PESTANAS_MS) {
-      avisoYaEnviado = true;
-      onSinPestanasCb();
-    }
-  }, 5000);
 
   // ── Estado de actualización ──────────────────────────────────────────
   // main.js escribe acá el último estado que reportó electron-updater;
@@ -153,6 +176,7 @@ function startServer(port) {
     onInstallUpdate: cb => { onInstallCb = cb; },
     onSinPestanas: cb => { onSinPestanasCb = cb; },
     onCerrarPrograma: cb => { onCerrarProgramaCb = cb; },
+    dirDatos,
     close: () => server.close()
   };
 }

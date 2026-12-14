@@ -4,6 +4,8 @@
   --entrada:#2E7D32;--entrada-bg:#E8F5E9;
   --salida:#E65100;--salida-bg:#FFF3E0;
   --warn:#F57F17;--warn-bg:#FFFDE7;
+  --abierto:#AD1457;--abierto-bg:#FCE4EC;
+  --extra:#6A1B9A;--extra-bg:#F3E5F5;
   --gray1:#FAFAFA;--gray2:#F5F5F5;--gray3:#EEEEEE;--gray4:#BDBDBD;
   --text:#212121;--text2:#616161;--text3:#9E9E9E;
   --shadow:0 1px 4px rgba(0,0,0,.12);--shadow2:0 4px 16px rgba(0,0,0,.14);
@@ -76,6 +78,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;color:var(--text
 /* ── Lista ── */
 #lista{padding:8px 20px;display:flex;flex-direction:column;gap:6px}
 .row{background:#fff;border-radius:8px;box-shadow:var(--shadow);padding:8px 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row-nuevo-aviso{background:#e6f9ec;box-shadow:0 0 0 1px #34c266 inset,var(--shadow)}
 .row input[type=checkbox]{width:18px;height:18px;cursor:pointer;flex-shrink:0}
 
 .row-nombre-block{flex:0 0 190px;min-width:150px}
@@ -104,6 +107,13 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;color:var(--text
 .accion-pendiente{background:#FEF3C7;color:#92400E}
 
 .row-select{padding:6px 7px;border:1px solid var(--gray4);border-radius:6px;font-size:12px;max-width:190px}
+
+/* "¿Horas extra?": checkbox editable cuando se va a registrar una entrada,
+   o etiqueta informativa (no editable) cuando lo que sigue es una salida
+   pero la persona venia en un tramo de hora extra. */
+.row-extra-toggle{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--extra);background:var(--extra-bg);padding:4px 9px;border-radius:14px;cursor:pointer;white-space:nowrap;user-select:none}
+.row-extra-toggle input{margin:0;cursor:pointer}
+.badge-extra-info{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--extra);background:var(--extra-bg);padding:4px 9px;border-radius:14px;white-space:nowrap}
 
 .btn-link{background:none;border:none;color:var(--blue);font-size:11.5px;cursor:pointer;padding:0;text-decoration:underline;margin-top:5px;display:inline-block}
 .btn-link:hover{color:var(--blue-dark)}
@@ -149,11 +159,18 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;color:var(--text
 .modal-grupo-fechahora input{padding:7px;border:1px solid var(--gray4);border-radius:6px;font-size:13px}
 .modal-grupo-motivo-label{font-size:12px;color:var(--text2);display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
 .modal-grupo-motivo-label select{padding:8px;border:1px solid var(--gray4);border-radius:6px;font-size:13px}
+.modal-grupo-extra-label{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--extra);margin-bottom:10px;cursor:pointer;user-select:none}
+.modal-grupo-extra-label input{margin:0;cursor:pointer}
 .modal-grupo-lista{display:flex;flex-direction:column;gap:6px;max-height:160px;overflow:auto;border-top:1px solid var(--gray3);padding-top:8px}
 .modal-grupo-persona{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}
 .modal-grupo-persona select{padding:5px 7px;border:1px solid var(--gray4);border-radius:6px;font-size:12px}
+.modal-grupo-extra-check{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--extra);cursor:pointer;white-space:nowrap;user-select:none}
+.modal-grupo-extra-check input{margin:0;cursor:pointer}
 #modal-grupo-botones{display:flex;gap:10px;margin-top:4px}
 #modal-grupo-botones button{flex:1}
+.modal-grupo-conflicto{margin-top:10px;padding:10px;border-radius:8px;background:#fff6e5;border:1px solid #f0c975}
+.modal-grupo-conflicto .modal-grupo-titulo{color:#8a5a00;margin-bottom:8px}
+.modal-grupo-conflicto .modal-grupo-lista{border-top:1px solid #f0c975}
 
 /* ── Toast ── */
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
@@ -179,6 +196,12 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;color:var(--text
 .btn-icon-actualizar{margin-left:auto;flex-shrink:0;align-self:center;background:var(--blue-light);color:var(--blue-dark);border:none;width:34px;height:34px;border-radius:50%;font-size:17px;cursor:pointer;font-weight:700}
 .btn-icon-actualizar:hover{background:var(--blue);color:#fff}
 .btn-icon-actualizar:active{transform:rotate(60deg)}
+/* Boton global "↻" cuando hay cambios de Planilla sin guardar: se
+   estira y se convierte en "💾 Guardar cambios (N)", bien visible, con
+   el mismo tono de aviso que .accion-pendiente/.badge-afuera. */
+.btn-icon-actualizar-pendiente{width:auto;border-radius:8px;padding:0 14px;background:var(--warn);color:#fff}
+.btn-icon-actualizar-pendiente:hover{background:#E65100}
+.btn-icon-actualizar-pendiente:active{transform:none}
 
 /* ── Gantt ── */
 #gantt-layout{display:flex;gap:16px;padding:16px 20px;align-items:flex-start;flex-wrap:wrap}
@@ -196,7 +219,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;color:var(--text
 .gantt-cal-vacio{visibility:hidden}
 .gantt-cal-dia{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text)}
 .gantt-cal-dia:hover{background:var(--gray3)}
-.gantt-cal-con-datos{background:var(--blue-light);font-weight:600;color:var(--blue-dark)}
+.gantt-cal-con-datos{background:rgba(46,125,50,.18);font-weight:600;color:var(--entrada)}
 .gantt-cal-sel{background:var(--blue)!important;color:#fff!important}
 .gantt-cal-hoy{box-shadow:inset 0 0 0 2px var(--blue)}
 #gantt-hoy{width:100%;margin-top:10px;font-size:12px;padding:7px}
@@ -233,33 +256,181 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;color:var(--text
 .gantt-detalle-fila:last-child{margin-bottom:0}
 .gantt-detalle-fila strong{color:var(--text2);font-weight:700}
 
-/* ── Historial (tabla de Registros editable/anulable) ── */
-#hist-toolbar{background:#fff;padding:12px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:var(--shadow)}
-#hist-toolbar label{font-size:12px;color:var(--text2);font-weight:600}
-#hist-busqueda{padding:7px 9px;border:1px solid var(--gray4);border-radius:6px;font-size:13px;flex:0 0 200px}
-#hist-fecha{padding:7px 9px;border:1px solid var(--gray4);border-radius:6px;font-size:13px}
-#hist-persona-chip{display:flex;align-items:center;gap:8px;background:var(--blue-light);color:var(--blue-dark);padding:7px 12px;border-radius:20px;font-size:13px}
-#hist-persona-chip button{background:rgba(255,255,255,.6);border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;color:var(--blue-dark);font-size:11px;line-height:1}
-#hist-persona-chip button:hover{background:#fff}
-.hist-persona-chip-hidden{display:none!important}
-.hist-busqueda-oculta{display:none!important}
-.hist-check{display:flex;align-items:center;gap:5px;cursor:pointer}
-#hist-tabla{padding:16px 20px}
-.hist-table{background:#fff;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
-.hist-row-anulado{opacity:.5}
-.hist-row-anulado td{text-decoration:line-through}
-.hist-anulado-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--warn-bg);color:var(--warn);text-decoration:none}
-.hist-acciones{white-space:nowrap}
+/* ── Planilla (Jornadas: una fila por persona, tramos en columnas) ── */
+:root{
+  /* Fila "rosa" = todavia no esta guardada en la base (nueva, editada o quitada). */
+  --pendiente-bg:#FFD9E8;--pendiente-borde:#E91E63;--pendiente-hover:#FFC9DE;
+  /* Verde = registrado (guardado en la base). ok-bg: celdas de tramo; ok-bg-suave: Turno / Horas. */
+  --ok-bg:#CDEBD0;--ok-bg-suave:#E6F4E7;--ok-borde:#2E7D32;
+  /* Lineas de la grilla: normal (visible sobre blanco, rosa y verde) y fuerte (entre grupos). */
+  --pl-grid:#A9AEB3;--pl-grid-strong:#4F5B66;
+}
+#planilla-toolbar{background:#fff;padding:10px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:var(--shadow)}
+#planilla-toolbar label{font-size:12px;color:var(--text2);font-weight:600}
+#planilla-fecha{padding:6px 9px;border:1px solid var(--gray4);border-radius:6px;font-size:13px}
+#planilla-filtro{background:#fff;padding:6px 20px;display:flex;align-items:center;gap:14px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;border-top:1px solid var(--gray3)}
+.pl-filtro-label{font-size:12px;color:var(--text2);font-weight:600;flex:0 0 auto}
+.pl-fchk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text);cursor:pointer;user-select:none;flex:0 0 auto}
+.pl-fchk input{width:14px;height:14px;margin:0;cursor:pointer;accent-color:var(--blue)}
 
-/* ── Modal de edición de un registro (Historial) ── */
-.hist-edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:70}
-.hist-edit-pop{background:#fff;border-radius:12px;padding:18px 20px;width:420px;max-width:92vw;box-shadow:var(--shadow2)}
-.hist-edit-label{font-size:14px;font-weight:700;margin-bottom:12px;color:var(--text)}
-.hist-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:14px}
-.hist-edit-grid label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--text2);font-weight:600}
-.hist-edit-grid label:last-child{grid-column:1 / -1}
-.hist-edit-grid input,.hist-edit-grid select{padding:7px 8px;border:1px solid var(--gray4);border-radius:6px;font-size:13px;color:var(--text);font-weight:400}
-.hist-edit-btns{display:flex;gap:8px}
-.hist-edit-btns button{flex:1;padding:9px;border-radius:7px;border:none;font-size:13px;font-weight:600;cursor:pointer}
-.hist-edit-btns .ok{background:var(--blue);color:#fff}
-.hist-edit-btns .cancel{background:var(--gray3);color:var(--text2)}
+/* Contenedor con scroll (vertical y horizontal): encabezado y primeras
+   columnas quedan fijas ("sticky"). Sin padding adentro a proposito: el
+   sticky se calcula contra el borde del contenedor. */
+#planilla-tabla{margin:12px 20px 16px;overflow:auto;max-height:calc(100vh - 235px);background:#fff;border-radius:10px;box-shadow:var(--shadow)}
+#planilla-tabla #empty{padding:40px}
+
+/* TABLA RIGIDA: table-layout:fixed + ancho explicito en CADA columna (colgroup
+   inline desde renderPlanilla) + border-box + alto fijo. Nada depende del
+   contenido: lo unico que crece es la cantidad de columnas (scroll horizontal).
+   Se usa border-collapse:separate (border-spacing:0 y UNA sola linea por celda:
+   derecha + abajo, sin bordes dobles) porque en "collapse" los bordes de las
+   celdas sticky no se quedan pegados al hacer scroll. */
+.pl-table{table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:12px;background:#fff;border-top:1px solid var(--pl-grid);border-left:1px solid var(--pl-grid)}
+.pl-table,.pl-table *{box-sizing:border-box}
+.pl-table th,.pl-table td{border-bottom:1px solid var(--pl-grid);border-right:1px solid var(--pl-grid);min-width:0;overflow:hidden}
+.pl-table th{position:sticky;background:var(--gray2);color:var(--text2);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;z-index:3}
+.pl-h1 th{top:0;height:26px;max-height:26px}
+.pl-h2 th{top:26px;height:22px;max-height:22px}
+/* Linea clara bajo "TRAMO n"; linea gruesa y oscura bajo TODO el encabezado. */
+.pl-table thead th.pl-th-grupo{border-bottom:1px solid var(--pl-grid)}
+.pl-table thead th.pl-th,.pl-table thead th.pl-th-sub{border-bottom:2px solid var(--pl-grid-strong)}
+/* Separador de 2px entre grupos TURNO | TRAMO 1 | ... | HORAS: lo lleva la ultima celda de cada grupo. */
+.pl-table .pl-gfin,.pl-table .pl-fin{border-right:2px solid var(--pl-grid-strong)}
+.pl-table .pl-fin:nth-last-child(2),.pl-table .pl-h1 .pl-th-grupo:nth-last-child(2),.pl-table .pl-h2 .pl-fin:last-child{border-right:0}
+.pl-th-grupo{background:var(--blue-light)!important;color:var(--blue-dark)!important}
+.pl-th-sub{font-weight:600!important}
+.pl-mas{margin-left:6px;width:20px;height:18px;line-height:1;border:1px solid var(--blue);background:#fff;color:var(--blue-dark);border-radius:4px;cursor:pointer;font-size:12px;font-weight:700;padding:0;vertical-align:middle}
+.pl-mas:hover{background:var(--blue);color:#fff}
+
+/* Alto de fila FIJO: nada se parte en dos lineas ni crece. */
+.pl-row{--row-bg:#fff;height:28px}
+.pl-row.pl-dirty{--row-bg:var(--pendiente-bg)}
+.pl-row.pl-dirty:hover{--row-bg:var(--pendiente-hover)}
+.pl-row:not(.pl-dirty):hover{--row-bg:#F3F8FF}
+.pl-row.pl-vacia:not(.pl-dirty){--row-bg:#FCFCFC}
+.pl-c{height:28px;max-height:28px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--row-bg);vertical-align:middle;line-height:1}
+.pl-row>.pl-c{max-width:0}   /* con table-layout:fixed el ancho sale del colgroup; esto evita que el contenido lo empuje */
+/* VERDE = registrado (guardado, sin cambios). Rosa (.pl-dirty) tiene prioridad y pinta toda la fila. */
+.pl-row.pl-guardada:not(.pl-dirty) .pl-turno,.pl-row.pl-guardada:not(.pl-dirty) .pl-horas{background:var(--ok-bg-suave)}
+.pl-row:not(.pl-dirty) .pl-c.pl-ok{background:var(--ok-bg)}
+.pl-row:not(.pl-dirty) .pl-c.pl-ok select:not(.pl-bad),.pl-row:not(.pl-dirty) .pl-c.pl-ok input:not(.pl-bad):not(.pl-invalid){background:transparent}
+.pl-leyenda{display:inline-flex;align-items:center;gap:10px;margin-left:auto;font-size:11.5px;color:var(--text2);white-space:nowrap}
+.pl-leyenda i{display:inline-block;width:12px;height:12px;border:1px solid var(--pl-grid);vertical-align:-2px;margin-right:4px}
+.pl-leyenda .ley-ok{background:var(--ok-bg)}
+.pl-leyenda .ley-pend{background:var(--pendiente-bg)}
+.pl-leyenda .ley-vacio{background:#fff}
+.pl-row.pl-dirty .pl-nombre{box-shadow:inset 3px 0 0 var(--pendiente-borde)}
+.pl-row.pl-error .pl-nombre{color:#C62828}
+
+/* Columnas fijas a la izquierda (seleccion, N°, Nombre) y Horas a la derecha. */
+.pl-table .pl-sel{position:sticky;left:0;z-index:2}
+.pl-table .pl-n{position:sticky;left:30px;z-index:2;text-align:center;color:var(--text3)}
+.pl-table .pl-nombre{position:sticky;left:64px;z-index:2;font-weight:600;border-right:2px solid var(--pl-grid-strong)}
+.pl-table .pl-horas{position:sticky;right:0;z-index:2;text-align:center;font-weight:700;color:var(--blue-dark);border-left:2px solid var(--pl-grid-strong);border-right:0}
+.pl-table th.pl-sel,.pl-table th.pl-n,.pl-table th.pl-nombre,.pl-table th.pl-horas{z-index:5}
+.pl-table th.pl-turno{z-index:3}
+.pl-sel{text-align:center;cursor:pointer;user-select:none}
+.pl-sel input{pointer-events:none;width:15px;height:15px;margin:0;vertical-align:middle}
+th.pl-sel input{pointer-events:auto;cursor:pointer}
+.pl-n,.pl-nombre,.pl-turno,.pl-horas{user-select:none}
+
+.pl-tipo select,.pl-hora input{width:100%;min-width:0;max-width:100%;height:22px;max-height:22px;border:1px solid var(--gray4);border-radius:4px;background:#fff;font-size:12px;padding:0 3px;color:var(--text);display:block;font-family:inherit}
+.pl-tipo select{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.pl-hora input{text-align:center}
+.pl-tipo select:disabled,.pl-hora input:disabled{background:transparent;border-color:transparent;opacity:.45;cursor:default}
+.pl-tipo select:disabled{appearance:none;-webkit-appearance:none}
+/* Fin "por defecto": se ve como placeholder (gris e inclinado). */
+.pl-hora input::placeholder{color:var(--text3);font-style:italic;opacity:1}
+.pl-bad,.pl-invalid{border-color:#D32F2F!important;background:#FFEBEE!important}
+.pl-mas:disabled{opacity:.4;cursor:not-allowed}
+.pl-mas:disabled:hover{background:#fff;color:var(--blue-dark)}
+.pl-mas.pl-menos{margin-left:8px;margin-right:2px}
+
+/* Turno: un <input type="checkbox"> real por cada Turno del catalogo
+   (T1, T2...) — ver turnoChecksHtml en app.js. En la fila son el marcador
+   de "asistio". Se usa tambien en el panel de grupo. */
+.planilla-turno-checks{display:flex;gap:4px;flex-wrap:nowrap;align-items:center;justify-content:center}
+.planilla-turno-check{display:inline-flex;align-items:center;gap:3px;padding:1px 5px 1px 4px;border:1px solid var(--gray4);border-radius:5px;font-size:11.5px;font-weight:600;background:#fff;color:var(--text2);cursor:pointer;user-select:none;line-height:1.4}
+.planilla-turno-check:hover{background:var(--gray3)}
+.planilla-turno-check input[type="checkbox"]{width:14px;height:14px;margin:0;cursor:pointer;accent-color:var(--blue)}
+.planilla-turno-check-activa{border-color:var(--blue);color:var(--blue-dark);background:var(--blue-light)}
+/* Turno sugerido (el de la ultima vez): solo resaltado, nunca tildado solo. */
+.planilla-turno-check-sugerida{border-style:dashed;border-color:var(--blue);color:var(--blue-dark)}
+
+#planilla-grupo-panel{background:#fff;padding:10px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:var(--shadow);border-top:1px solid var(--gray3)}
+#planilla-grupo-panel select{max-width:200px}
+#planilla-grupo-panel .planilla-turno-checks{justify-content:flex-start}
+#planilla-toolbar [hidden]{display:none!important}
+#planilla-toolbar .btn:disabled{opacity:.45;cursor:not-allowed}
+#planilla-grupo-panel{align-items:flex-start}
+.pl-grupo-tabs{display:flex;gap:4px;width:100%}
+.pl-grupo-tab{padding:5px 12px;border:1px solid var(--gray4);border-bottom-width:2px;border-radius:6px 6px 0 0;background:#fff;color:var(--text2);font-size:12px;font-weight:600;cursor:pointer}
+.pl-grupo-tab.activa{background:var(--pendiente-bg);border-color:var(--pendiente-borde);color:var(--text)}
+.pl-grupo-campos{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+.pl-grupo-campos label.pl-grupo-lbl{font-size:12px;color:var(--text2);font-weight:600}
+.pl-grupo-resumen{font-size:12px;color:var(--text2);width:100%}
+.pl-grupo-resumen.err{color:#B71C1C;font-weight:600}
+.pl-grupo-hora{width:120px;padding:6px 7px;border:1px solid var(--gray4);border-radius:6px;font-size:12px}
+.pl-grupo-aviso{font-size:12px;font-weight:600;color:#8a5a00;background:#fff6e5;border:1px solid #f0c975;border-radius:6px;padding:5px 9px}
+
+/* Boton global mientras guarda/sincroniza (deshabilitado). */
+.btn-icon-actualizar-ocupado,.btn-icon-actualizar-ocupado:hover{background:var(--gray4);color:var(--text2);cursor:progress}
+
+/* Menu contextual de la fila (click derecho). position:fixed: no toca el alto de las filas. */
+.pl-menu{position:fixed;z-index:1000;min-width:210px;max-width:300px;background:#fff;border:1px solid var(--pl-grid);border-radius:8px;box-shadow:var(--shadow2);padding:4px 0;font-size:12.5px}
+.pl-menu-texto{padding:5px 14px;font-size:11.5px;font-weight:700;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-menu-item{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 14px;font-size:12.5px;font-family:inherit;color:var(--text);cursor:pointer;white-space:nowrap}
+.pl-menu-item:hover:not(:disabled),.pl-menu-item:focus-visible{background:var(--blue-light);outline:none}
+.pl-menu-item:disabled{color:var(--text3);cursor:default}
+.pl-menu-sep{height:1px;background:var(--gray3);margin:4px 0}
+
+/* Registro seguro: marcas de fila (tamaño fijo, sin cambiar el alto) e indicador de cola. */
+.pl-gantt-btn{border:none;background:none;cursor:pointer;font-size:12px;padding:0 3px 0 0;opacity:.55;vertical-align:baseline}
+.pl-gantt-btn:hover{opacity:1}
+.pl-flag{display:inline-block;width:14px;margin-right:2px;text-align:center;font-size:11px;font-weight:700;line-height:1}
+.pl-flag-conf{color:#E65100}.pl-flag-err{color:#C62828}.pl-flag-warn{color:#B26A00}.pl-flag-cola{color:var(--text2);font-weight:400}
+.pl-row.pl-warn .pl-nombre{box-shadow:inset 4px 0 0 #F9A825}
+.pl-row.pl-conflicto .pl-nombre{box-shadow:inset 4px 0 0 #FB8C00}
+.pl-row.pl-conflicto{outline:2px solid #FB8C00;outline-offset:-2px}
+#planilla-toolbar{position:relative}
+.pl-cola{border:1px solid var(--gray4);background:#fff;border-radius:14px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:inherit}
+.pl-cola-ok{color:#2E7D32}.pl-cola-off{color:#B26A00;background:#FFF6E5}.pl-cola-env{color:var(--blue-dark)}.pl-cola-err{color:#fff;background:#C62828;border-color:#C62828}.pl-cola-conf{color:#fff;background:#E65100;border-color:#E65100}
+.pl-cola-pop{position:absolute;right:20px;top:100%;z-index:60;width:380px;max-width:92vw;background:#fff;border:1px solid var(--pl-grid);border-radius:8px;box-shadow:var(--shadow2);padding:8px 10px;font-size:12px}
+.pl-cola-pop[hidden]{display:none}
+.pl-cola-tit{font-weight:700;margin-bottom:6px}
+.pl-cola-item{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--gray3)}
+.pl-cola-item.err{color:#B71C1C}.pl-cola-item.conf{color:#E65100}
+.pl-cola-vacio{color:var(--text2);padding:4px 0}
+.pl-cola-pie{margin-top:8px;text-align:right}
+
+/* Tablets: origen de un tramo (icono chico en la esquina de la celda Tipo, sin cambiar el alto) y estado. */
+.pl-table td.pl-tipo{position:relative}
+.pl-tab{position:absolute;top:0;right:1px;font-size:9px;line-height:1;cursor:help;z-index:1}
+.pl-flag-remoto{color:#B26A00}
+.pl-row.pl-remoto .pl-nombre{box-shadow:inset 4px 0 0 #F9A825}
+.pl-tabs-badge{color:var(--text2)}
+.pl-tabs-alerta{color:#8a5a00;background:#FFF3CD;border-color:#F0C975}
+.pl-tabs-pop{width:460px}
+.pl-tabs-tabla{width:100%;border-collapse:collapse;font-size:11.5px}
+.pl-tabs-tabla th,.pl-tabs-tabla td{text-align:left;padding:3px 4px;border-top:1px solid var(--gray3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.pl-tabs-tabla tr.atrasada td{color:#8a5a00;background:#FFF8E1}
+.pl-cola-act{font-weight:400;color:var(--text2);margin-left:6px}
+
+/* Horas extra: mismo azul que el Gantt (COLOR_EXTRA #1565C0). Marca fina por dentro (sin cambiar el tamaño). */
+:root{--pl-extra:#1565C0}
+.pl-ex{color:var(--pl-extra);font-weight:800}
+.pl-table td.pl-exm{box-shadow:inset 0 -3px 0 var(--pl-extra)}
+.pl-fchk-extra{margin-left:8px;padding-left:12px;border-left:1px solid var(--gray4);color:var(--pl-extra);font-weight:600}
+
+/* ── dic-2026: marcas de tablet que esperan al encargado, mes fuera de la PC, pestaña en pausa ── */
+.pl-flag-tabpend{color:#E65100}
+.pl-row.pl-pendtab td.pl-nombre{box-shadow:inset 3px 0 0 #FB8C00}
+#planilla-aviso-tablet{background:#FFF3E0;border:1px solid #FFB74D;color:#7A3E00;border-radius:8px;padding:7px 12px;margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#planilla-aviso-tablet span{flex:1 1 320px}
+#planilla-aviso-tablet .btn{padding:4px 10px;font-size:12.5px}
+.pl-mes-fuera{line-height:1.9}
+.pl-mes-btn{margin-top:8px}
+#pestana-pausada{position:fixed;inset:0;background:rgba(20,30,50,.55);z-index:9999;display:flex;align-items:center;justify-content:center}
+#pestana-pausada .pp-caja{background:#fff;border-radius:12px;padding:22px 26px;max-width:420px;box-shadow:0 8px 32px rgba(0,0,0,.25);text-align:center}
+#pestana-pausada .pp-tit{font-size:17px;font-weight:700;margin-bottom:8px}
+#pestana-pausada .pp-txt{font-size:13.5px;color:#555;margin-bottom:16px;line-height:1.45}

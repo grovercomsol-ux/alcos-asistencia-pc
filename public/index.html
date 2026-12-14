@@ -30,44 +30,12 @@
   </div>
 
   <div id="tab-nav">
-    <button class="tab-btn active" data-tab="registro" onclick="switchTab('registro')">📋 Registro</button>
-    <button class="tab-btn" data-tab="historial" onclick="switchTab('historial')">🗂 Historial</button>
+    <button class="tab-btn active" data-tab="planilla" onclick="switchTab('planilla')">📝 Planilla</button>
     <button class="tab-btn" data-tab="gantt" onclick="switchTab('gantt')">📊 Gantt</button>
-    <button class="tab-btn" data-tab="ocupacion" onclick="switchTab('ocupacion')">🏭 Ocupación</button>
-    <button class="tab-btn" data-tab="horas" onclick="switchTab('horas')">⏱ Horas-Persona</button>
-    <button id="btn-actualizar-todo" class="btn-icon-actualizar" onclick="actualizarTodo()" title="Actualizar datos">↻</button>
-  </div>
-
-  <div id="panel-registro" class="tab-panel">
-
-    <div id="toolbar">
-      <div id="search-wrap">
-        <input id="search" type="text" placeholder="🔍 Agregar personal a tu preselección…" autocomplete="off"/>
-        <div id="agregar-dropdown" class="agregar-dropdown-hidden"></div>
-      </div>
-      <span id="contador">0/0 seleccionados</span>
-    </div>
-
-    <div id="toolbar-row2">
-      <button id="btn-sel-todo" class="btn btn-outline">☑ Seleccionar todo</button>
-      <button id="btn-desel-todo" class="btn btn-outline">☐ Desmarcar todo</button>
-      <button id="btn-registrar-grupo" class="btn btn-registrar">👥 Registrar en grupo</button>
-    </div>
-
-    <div id="lista-cols-header">
-      <div class="lista-cols-spacer-check"></div>
-      <div class="lista-cols-spacer-nombre"></div>
-      <div class="lista-cols-compare-header">
-        <div class="lista-cols-compare-col">Estado actual</div>
-        <div class="lista-cols-compare-col">Próximo registro</div>
-      </div>
-      <div class="lista-cols-spacer-btn"></div>
-    </div>
-
-    <div id="lista">
-      <div id="empty">Cargando…</div>
-    </div>
-
+    <button class="tab-btn" data-tab="porarea" onclick="switchTab('porarea')">🏭 Por sección</button>
+    <button class="tab-btn" data-tab="porfechas" onclick="switchTab('porfechas')">📅 Por fechas</button>
+    <button class="tab-btn" data-tab="resumen" onclick="switchTab('resumen')">👤 Por personal</button>
+    <button id="btn-actualizar-todo" class="btn-icon-actualizar" onclick="manejarClickActualizar()" title="Actualizar datos">↻</button>
   </div>
 
   <div id="panel-gantt" class="tab-panel tab-panel-hidden">
@@ -98,37 +66,54 @@
     </div>
   </div>
 
-  <div id="panel-ocupacion" class="tab-panel tab-panel-hidden">
-    <div id="ocup-toolbar">
-      <label for="ocup-fecha">Fecha:</label>
-      <input id="ocup-fecha" type="date"/>
+  <!-- Planilla: metodo nuevo de registro (marcas por tipo de entrada +
+       turno del dia), aditivo al Registro de siempre. Ver cargarPlanilla
+       en app.js. -->
+  <div id="panel-planilla" class="tab-panel">
+    <div id="planilla-toolbar">
+      <label for="planilla-fecha">Fecha:</label>
+      <button class="btn-sm" onclick="cambiarFechaPlanillaDias(-1)" title="Día anterior">◀</button>
+      <input id="planilla-fecha" type="date" onchange="cambiarFechaPlanilla(this.value)"/>
+      <button class="btn-sm" onclick="cambiarFechaPlanillaDias(1)" title="Día siguiente">▶</button>
+      <button id="btn-planilla-refrescar" class="btn-sm" onclick="refrescarSinGuardar()" title="Actualizar datos del servidor (sin guardar nada)">↻</button>
+      <button id="btn-planilla-grupo" class="btn btn-outline" onclick="togglePlanillaGrupoPanel()">☑ Registrar en grupo (0)</button>
+      <button id="btn-planilla-eliminar" class="btn btn-outline" onclick="planillaEliminarSeleccion()" disabled title="Elimina el registro completo del día de las filas tildadas">🗑 Eliminar (0)</button>
+      <button id="btn-planilla-deshacer" class="btn btn-outline" onclick="planillaGrupoDeshacer()" hidden title="Vuelve las filas afectadas a como estaban antes del último cambio de grupo">↶ Deshacer último cambio de grupo</button>
+      <span id="planilla-eliminar-aviso" class="pl-grupo-aviso" hidden></span>
+      <button id="planilla-cola" type="button" class="pl-cola pl-cola-ok" onclick="togglePopCola()" title="Estado de la conexión y de la cola de envío">🟢 En línea</button>
+      <div id="planilla-cola-pop" class="pl-cola-pop" hidden></div>
+      <button id="planilla-tablets" type="button" class="pl-cola pl-tabs-badge" onclick="togglePopTablets()" hidden title="Tablets">📱 0/0</button>
+      <div id="planilla-tablets-pop" class="pl-cola-pop pl-tabs-pop" hidden></div>
+      <span class="pl-leyenda" title="Colores de las filas"><span><i class="ley-vacio"></i>sin color = sin registrar</span><span><i class="ley-pend"></i>rosado = registrado, enviando</span><span><i class="ley-ok"></i>verde = en la base</span></span>
     </div>
-    <div id="ocup-tablas"></div>
+    <div id="planilla-filtro"></div>
+    <div id="planilla-grupo-panel" class="tab-panel-hidden"></div>
+    <div id="planilla-tabla"></div>
   </div>
 
-  <div id="panel-horas" class="tab-panel tab-panel-hidden">
-    <div id="horas-toolbar">
-      <label for="horas-desde">Desde:</label>
-      <input id="horas-desde" type="date"/>
-      <label for="horas-hasta">Hasta:</label>
-      <input id="horas-hasta" type="date"/>
+  <!-- Tableros (ver reportes.js): solo datos de esta PC, mismo selector de año y meses -->
+  <div id="panel-porarea" class="tab-panel tab-panel-hidden">
+    <div class="rs-barra">
+      <div class="rs-cab"><b>🏭 Por sección</b><span>Horas-hombre de cada sección: titulares y apoyo recibido</span></div>
+      <div class="rs-selector" id="sel-porarea"></div>
     </div>
-    <div id="horas-tabla"></div>
+    <div id="porarea-contenido"></div>
   </div>
 
-  <div id="panel-historial" class="tab-panel tab-panel-hidden">
-    <div id="hist-toolbar">
-      <div id="hist-persona-chip" class="hist-persona-chip-hidden">
-        Mostrando: <strong id="hist-persona-chip-nombre"></strong>
-        <button onclick="limpiarPersonaHistorial()" title="Ver el historial de todos">✕</button>
-      </div>
-      <input id="hist-busqueda" type="text" placeholder="🔍 Filtrar por persona…" autocomplete="off"/>
-      <label for="hist-fecha">Fecha:</label>
-      <input id="hist-fecha" type="date"/>
-      <button id="btn-hist-fecha-limpiar" class="btn btn-outline" title="Ver todas las fechas">Todas las fechas</button>
-      <label class="hist-check"><input id="hist-ver-anulados" type="checkbox"/> Ver anulados</label>
+  <div id="panel-porfechas" class="tab-panel tab-panel-hidden">
+    <div class="rs-barra">
+      <div class="rs-cab"><b>📅 Por fechas</b><span>Horas de cada persona, día por día</span></div>
+      <div class="rs-selector" id="sel-porfechas"></div>
     </div>
-    <div id="hist-tabla"></div>
+    <div id="porfechas-contenido"></div>
+  </div>
+
+  <div id="panel-resumen" class="tab-panel tab-panel-hidden">
+    <div class="rs-barra">
+      <div class="rs-cab"><b>👤 Por personal</b><span>Horas trabajadas por cada persona</span></div>
+      <div class="rs-selector" id="sel-resumen"></div>
+    </div>
+    <div id="resumen-contenido"></div>
   </div>
 
   <!-- Overlay de configuración (encargado + secciones a cargo) -->
@@ -148,21 +133,13 @@
     </div>
   </div>
 
-  <!-- Modal "Registrar en grupo": clasifica solo a los seleccionados entre
-       Entradas (los que estan afuera) y Salidas (los que estan adentro) -->
-  <div id="modal-grupo-overlay" class="modal-grupo-overlay-hidden">
-    <div id="modal-grupo-box">
-      <h2>Registrar en grupo</h2>
-      <div id="modal-grupo-contenido"></div>
-      <div id="modal-grupo-botones">
-        <button id="btn-modal-grupo-cancelar" class="btn btn-outline">Cancelar</button>
-        <button id="btn-modal-grupo-confirmar" class="btn btn-registrar">Confirmar registro</button>
-      </div>
-    </div>
-  </div>
-
   <div id="toast"></div>
 
+  <!-- servidor_v24.js traduce la Planilla a la base normalizada (Marcas). Va despues de app.js. -->
+  <script src="barra_sync.js"></script>
   <script src="app.js"></script>
+  <script src="datos_iniciales.js"></script>
+  <script src="servidor_v24.js"></script>
+  <script src="reportes.js"></script>
 </body>
 </html>
